@@ -32,7 +32,7 @@
 
 ## 📦 Installation
 
-1. Download the latest `StreamFab Limiter_x.y.z_x64-setup.exe` from [Releases](https://github.com/davamudev/streamfab-limiter/releases/latest).
+1. Download the latest `StreamFab.Limiter_x.y.z_x64-setup.exe` from [Releases](https://github.com/davamudev/streamfab-limiter/releases/latest).
 2. If an older version is running, close it with **Exit** from the tray icon.
 3. Run the installer, open the app and accept the administrator prompt.
 
@@ -95,10 +95,14 @@ src-tauri/
 
 | Branch | Purpose |
 |---|---|
-| `develop` | Day-to-day work. Pull requests and pushes run the CI checks. |
+| `develop` | Default branch for day-to-day work. Pull requests and pushes run the CI checks. |
 | `master` | Stable. Every merge from `develop` builds the installer and publishes a GitHub release tagged `v<version>`. |
 
-To ship a new version, bump the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json` on `develop`, then merge into `master`.
+To ship a new version on `develop`:
+
+1. Bump the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`.
+2. Add a section for it to [`CHANGELOG.md`](CHANGELOG.md) — it becomes the release notes (preview with `node scripts/release-notes.mjs`).
+3. Open a pull request from `develop` to `master` and merge it.
 
 ## 📄 License
 
