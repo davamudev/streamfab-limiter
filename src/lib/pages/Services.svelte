@@ -63,7 +63,7 @@
           <span class="small faint">{t(s.domains.length === 1 ? "svc.domain1" : "svc.domainN", { n: s.domains.length })}</span>
         </button>
         <span class="tabular speed" class:active={(live?.down ?? 0) > 0}>{fmtSpeed(live?.down ?? 0)}</span>
-        <span class="chip" class:orange={live?.limit != null}>{fmtLimit(live?.limit ?? s.defaultLimit)}</span>
+        <span class="chip limit" class:orange={live?.limit != null}>{fmtLimit(live?.limit ?? s.defaultLimit)}</span>
         <button class="btn ghost sm" onclick={() => (open = open === s.id ? null : s.id)} aria-label={t("common.edit")}>
           <Icon name="edit" size={15} />
         </button>
@@ -173,6 +173,11 @@
   }
   .speed.active {
     color: var(--text);
+  }
+  /* Ancho fijo para que velocidad, chip y botón queden en columna en todas las filas. */
+  .limit {
+    min-width: 96px;
+    justify-content: center;
   }
   .body {
     display: flex;
