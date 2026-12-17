@@ -29,7 +29,7 @@ let config: Config = {
   streamfabDir: "e:\\program files\\streamfab\\",
   streamfabPreviousLine: "0|0||0||",
   firstRunDone: true,
-  language: "es",
+  language: "en",
 };
 
 function tick(t: number): Tick {

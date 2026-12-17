@@ -23,7 +23,7 @@ use tauri::{AppHandle, Emitter, Manager, RunEvent, WebviewWindowBuilder, WindowE
 use tauri_plugin_notification::NotificationExt as _;
 
 /// Idioma actual de los textos generados en Rust (avisos, bandeja, errores).
-static LANG_EN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static LANG_EN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
 
 fn set_lang(lang: &str) {
     LANG_EN.store(lang == "en", std::sync::atomic::Ordering::Relaxed);
