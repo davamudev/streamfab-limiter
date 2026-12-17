@@ -1,0 +1,129 @@
+import { invoke } from "@tauri-apps/api/core";
+import type { Limit } from "./format";
+
+export interface Rule {
+  id: string;
+  enabled: boolean;
+  scope: string;
+  days: boolean[];
+  start: number;
+  end: number;
+  limit: Limit;
+}
+
+export interface Service {
+  id: string;
+  name: string;
+  color: string;
+  domains: string[];
+  defaultLimit: Limit;
+}
+
+export interface Config {
+  enabled: boolean;
+  globalDefault: Limit;
+  rules: Rule[];
+  services: Service[];
+  autostart: boolean;
+  openOnStreamfab: boolean;
+  notifyStreamfab: boolean;
+  notifyChanges: boolean;
+  closeToTray: boolean;
+  streamfabDir: string | null;
+  streamfabPreviousLine: string | null;
+  firstRunDone: boolean;
+  language: "es" | "en";
+}
+
+export interface Effective {
+  limit: Limit;
+  ruleId: string | null;
+}
+
+export interface NextChange {
+  at: string;
+  dayOffset: number;
+  limit: Limit;
+}
+
+export interface ConnTraffic {
+  id: number;
+  host: string;
+  port: number;
+  serviceId: string | null;
+  down: number;
+  downTotal: number;
+  upTotal: number;
+  ageSecs: number;
+}
+
+export interface SfStatus {
+  running: boolean;
+  dir: string | null;
+  processes: number;
+  oldProxy: boolean;
+  canRestore: boolean;
+}
+
+export interface EngineStatus {
+  state: "running" | "idle" | "error";
+  error: string | null;
+  admin: boolean;
+  flows: number;
+  dropped: number;
+}
+
+export interface Tick {
+  t: number;
+  down: number;
+  up: number;
+  activeConns: number;
+  enabled: boolean;
+  global: Effective;
+  /** Límite que se aplica de verdad al tráfico actual (general o de módulo). */
+  applied: {
+    limit: Limit;
+    fromServices: boolean;
+    services: { id: string; limit: Limit; ruleId: string | null }[];
+    ruleId: string | null;
+    down: number;
+  };
+  next: NextChange | null;
+  services: { id: string; down: number; limit: Limit; ruleId: string | null }[];
+  conns: ConnTraffic[];
+  streamfab: SfStatus;
+  engine: EngineStatus;
+}
+
+export interface HistPoint {
+  t: number;
+  down: number;
+  limit: Limit;
+}
+
+export interface HostInfo {
+  host: string;
+  serviceId: string | null;
+  bytes: number;
+  conns: number;
+  lastSeen: number;
+  active: boolean;
+}
+
+export interface Snapshot {
+  config: Config;
+  tick: Tick | null;
+  history: HistPoint[];
+}
+
+/** false al abrir la interfaz en un navegador normal (vista previa con datos simulados). */
+export const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+const mock = () => import("./mock");
+
+export const api = {
+  snapshot: async () => (inTauri ? invoke<Snapshot>("get_snapshot") : (await mock()).mockSnapshot()),
+  saveConfig: async (config: Config) =>
+    inTauri ? invoke<Config>("save_config", { config }) : (await mock()).mockSave(config),
+  hosts: async () => (inTauri ? invoke<HostInfo[]>("get_hosts") : (await mock()).mockHosts()),
+  streamfabRestore: async () => (inTauri ? invoke<void>("streamfab_restore") : undefined),
+};

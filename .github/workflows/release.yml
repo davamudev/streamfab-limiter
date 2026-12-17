@@ -1,0 +1,52 @@
+name: Release
+
+# Cada merge de develop a master (push a master) compila el instalador
+# y publica la release v<versión de tauri.conf.json>.
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+
+      - name: Compilar y publicar release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: v__VERSION__
+          releaseName: StreamFab Limiter v__VERSION__
+          releaseBody: |
+            Download `StreamFab Limiter___VERSION___x64-setup.exe` below and run it.
+            If an older version is running, close it from the tray icon first.
+          releaseDraft: false
+          prerelease: false
+          releaseCommitish: ${{ github.sha }}

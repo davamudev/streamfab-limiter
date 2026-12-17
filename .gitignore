@@ -1,0 +1,33 @@
+# Dependencies
+node_modules/
+
+# Frontend build output
+/build
+/.svelte-kit
+/package
+vite.config.js.timestamp-*
+vite.config.ts.timestamp-*
+
+# Rust / Tauri build output (binaries, installers)
+/src-tauri/target/
+/src-tauri/gen/schemas
+*.exe
+*.msi
+*.nsis.zip
+*.pdb
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Editors / OS
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+
+
+# Claude Code (local, no se sube)
+CLAUDE.md
+.claude/
