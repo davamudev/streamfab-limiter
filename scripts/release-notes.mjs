@@ -21,13 +21,4 @@ const compare = prev
   ? `\n\n**Full changelog:** https://github.com/${repo}/compare/v${prev}...v${version}`
   : "";
 
-const asset = `StreamFab.Limiter_${version}_x64-setup.exe`;
-console.log(`${body}
-
-## Installation
-
-1. Download **${asset}** from the assets below.
-2. If a previous version is running, close it with **Exit** from the tray icon.
-3. Run the installer and accept the administrator prompt.
-
-Requires Windows 10 or 11 (x64). Administrator rights are needed for the WinDivert driver.${compare}`);
+console.log(`${body}${compare}`);
