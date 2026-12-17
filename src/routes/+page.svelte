@@ -37,7 +37,7 @@
 
   let version = $state("");
   $effect(() => {
-    document.documentElement.lang = store.config?.language ?? "es";
+    document.documentElement.lang = store.config?.language ?? "en";
   });
   let pageIndex = $derived(PAGES.findIndex((p) => p.id === page));
 

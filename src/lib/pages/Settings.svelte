@@ -91,8 +91,8 @@
       <div class="opt">
         <div class="grow"><b>{t("set.language")}</b><p class="small muted">{t("set.languageHint")}</p></div>
         <div class="seg-ctl">
-          <button class:on={cfg.language !== "en"} onclick={() => set("language", "es")}>Español</button>
-          <button class:on={cfg.language === "en"} onclick={() => set("language", "en")}>English</button>
+          <button class:on={cfg.language === "es"} onclick={() => set("language", "es")}>Español</button>
+          <button class:on={cfg.language !== "es"} onclick={() => set("language", "en")}>English</button>
         </div>
       </div>
       <div class="opt">

@@ -133,7 +133,7 @@ impl Default for Config {
             streamfab_previous_line: None,
             first_run_done: false,
             defaults_version: DEFAULTS_VERSION,
-            language: "es".into(),
+            language: "en".into(),
         }
     }
 }
@@ -156,8 +156,8 @@ impl Config {
     /// Corrige valores fuera de rango para que el motor nunca reciba basura.
     pub fn normalize(mut self) -> Result<Self, String> {
         self.global_default = clean_limit(self.global_default);
-        if self.language != "en" {
-            self.language = "es".into();
+        if self.language != "es" {
+            self.language = "en".into();
         }
         let mut seen = std::collections::HashSet::new();
         self.services.retain(|s| !s.id.trim().is_empty() && seen.insert(s.id.clone()));

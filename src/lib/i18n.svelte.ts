@@ -314,7 +314,7 @@ const en: Record<Key, string> = {
 const DICTS: Record<Lang, Record<Key, string>> = { es, en };
 
 export function lang(): Lang {
-  return store.config?.language === "en" ? "en" : "es";
+  return store.config?.language === "es" ? "es" : "en";
 }
 
 export function locale() {
