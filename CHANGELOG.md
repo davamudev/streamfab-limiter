@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-18
+
 ### Added
 
 - Activity history: each module (and StreamFab as a whole on the Dashboard) shows a chart of its average speed and expected limit over the last 6 hours, 24 hours or 7 days, so you can check when it was downloading and whether it kept the expected speed. History is saved per minute and kept for 7 days.
@@ -46,5 +48,6 @@ First stable release.
 - System tray mode, desktop notifications and start with Windows through a scheduled task (no UAC prompt at every login).
 - English and Spanish user interface.
 
+[1.2.0]: https://github.com/davamudev/streamfab-limiter/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/davamudev/streamfab-limiter/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/davamudev/streamfab-limiter/releases/tag/v1.0.0
