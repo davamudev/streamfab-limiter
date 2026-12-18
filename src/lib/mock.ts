@@ -1,16 +1,27 @@
 // Datos simulados para previsualizar la interfaz en un navegador normal (fuera de Tauri).
-import type { Config, HostInfo, Snapshot, Tick } from "./api";
+import type { Config, HostInfo, Snapshot, Tick, UsagePoint } from "./api";
 
 const services = [
-  { id: "prime", name: "Prime Video", color: "#00a8e1", domains: ["aiv-cdn.net"], defaultLimit: 2_000_000 },
-  { id: "netflix", name: "Netflix", color: "#e50914", domains: ["nflxvideo.net", "netflix.com"], defaultLimit: 3_000_000 },
-  { id: "disney", name: "Disney+", color: "#113ccf", domains: ["dssott.com"], defaultLimit: null },
-  { id: "hbomax", name: "HBO Max", color: "#7b2ff7", domains: ["hbomax.com"], defaultLimit: null },
-  { id: "appletv", name: "Apple TV", color: "#a2aaad", domains: ["tv.apple.com"], defaultLimit: null },
-  { id: "skyshowtime", name: "SkyShowTime", color: "#c13aa5", domains: ["skyshowtime.com"], defaultLimit: null },
-  { id: "crunchyroll", name: "Crunchyroll", color: "#ff5e00", domains: ["crunchyroll.com"], defaultLimit: null },
-  { id: "dazn", name: "DAZN", color: "#f2f2ee", domains: ["dazn.com"], defaultLimit: null },
+  { id: "prime", name: "Prime Video", color: "#00a8e1", domains: [], defaultLimit: 2_000_000 },
+  { id: "netflix", name: "Netflix", color: "#e50914", domains: ["midominio.com"], disabledDefaults: ["nflximg.net"], defaultLimit: 3_000_000 },
+  { id: "disney", name: "Disney+", color: "#113ccf", domains: [], defaultLimit: null },
+  { id: "hbomax", name: "HBO Max", color: "#7b2ff7", domains: [], defaultLimit: null },
+  { id: "appletv", name: "Apple TV", color: "#a2aaad", domains: [], defaultLimit: null },
+  { id: "skyshowtime", name: "SkyShowTime", color: "#c13aa5", domains: [], defaultLimit: null },
+  { id: "crunchyroll", name: "Crunchyroll", color: "#ff5e00", domains: [], defaultLimit: null },
+  { id: "dazn", name: "DAZN", color: "#f2f2ee", domains: [], defaultLimit: null },
 ];
+
+const builtinDomains: Record<string, string[]> = {
+  prime: ["aiv-cdn.net", "aiv-delivery.net", "primevideo.com", "amazonvideo.com", "pv-cdn.net", "akamaized.com", "akamaized.net", "akamaihd.net"],
+  netflix: ["nflxvideo.net", "netflix.com", "nflxso.net", "nflxext.com", "nflximg.net"],
+  disney: ["dssott.com", "disney-plus.net", "disneyplus.com", "bamgrid.com", "dssedge.com"],
+  hbomax: ["hbomax.com", "max.com", "hbomaxcdn.com", "hbo.com", "discomax.com"],
+  appletv: ["tv.apple.com", "play.itunes.apple.com", "play-edge.itunes.apple.com", "hls.itunes.apple.com", "aod.itunes.apple.com"],
+  skyshowtime: ["skyshowtime.com", "skyshowtime.net"],
+  crunchyroll: ["crunchyroll.com", "vrv.co"],
+  dazn: ["dazn.com", "dazndn.com", "indazn.com"],
+};
 
 let config: Config = {
   enabled: true,
@@ -62,7 +73,7 @@ export function mockSnapshot(): Snapshot {
     const t = now - (200 - i) * 500;
     return { t, down: tick(t).down, limit: config.globalDefault };
   });
-  return { config, tick: tick(now), history };
+  return { config, tick: tick(now), history, builtinDomains };
 }
 
 export function startMockTicks(cb: (t: Tick) => void) {
@@ -72,6 +83,24 @@ export function startMockTicks(cb: (t: Tick) => void) {
 export function mockSave(c: Config) {
   config = c;
   return c;
+}
+
+/** Historial simulado: descargas a ratos durante el día, cerca del límite del módulo. */
+export function mockUsage(service: string, hours: number): UsagePoint[] {
+  const svc = services.find((s) => s.id === service);
+  const limit = svc?.defaultLimit ?? config.globalDefault;
+  const now = Math.floor(Date.now() / 60_000) * 60_000;
+  const seed = [...service].reduce((a, c) => a + c.charCodeAt(0), 0);
+  const out: UsagePoint[] = [];
+  for (let t = now - hours * 3_600_000; t <= now; t += 60_000) {
+    const m = t / 60_000;
+    const on = Math.sin(m / 97 + seed) + Math.sin(m / 23 + seed * 3) > 0.4;
+    if (!on) continue;
+    const cap = limit ?? 7_000_000;
+    const avg = Math.max(50_000, cap * (0.9 + 0.08 * Math.sin(m / 3)) - (m % 41 === 0 ? cap * 0.6 : 0));
+    out.push({ t, avg, max: Math.min(cap * 1.05, avg * 1.1), limit });
+  }
+  return out;
 }
 
 export function mockHosts(): HostInfo[] {

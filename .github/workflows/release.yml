@@ -37,16 +37,24 @@ jobs:
       - name: Tests
         run: cargo test --manifest-path src-tauri/Cargo.toml
 
+      - name: Notas de la release (CHANGELOG.md)
+        id: notes
+        shell: bash
+        run: |
+          {
+            echo 'body<<SFL_NOTES_EOF'
+            node scripts/release-notes.mjs
+            echo 'SFL_NOTES_EOF'
+          } >> "$GITHUB_OUTPUT"
+
       - name: Compilar y publicar release
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tagName: v__VERSION__
-          releaseName: StreamFab Limiter v__VERSION__
-          releaseBody: |
-            Download `StreamFab Limiter___VERSION___x64-setup.exe` below and run it.
-            If an older version is running, close it from the tray icon first.
+          releaseName: v__VERSION__
+          releaseBody: ${{ steps.notes.outputs.body }}
           releaseDraft: false
           prerelease: false
           releaseCommitish: ${{ github.sha }}

@@ -10,7 +10,11 @@ pub struct Service {
     pub id: String,
     pub name: String,
     pub color: String,
+    /// Dominios añadidos por el usuario (los predeterminados van en el código).
     pub domains: Vec<String>,
+    /// Dominios predeterminados que el usuario ha desactivado.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub disabled_defaults: Vec<String>,
     /// Límite del módulo cuando no hay franja; `None` = sin límite propio.
     pub default_limit: Option<u64>,
 }
@@ -39,30 +43,66 @@ pub struct Config {
     pub language: String,
 }
 
-pub const DEFAULTS_VERSION: u32 = 3;
+pub const DEFAULTS_VERSION: u32 = 4;
 
-fn svc(id: &str, name: &str, color: &str, domains: &[&str]) -> Service {
-    Service {
-        id: id.into(),
-        name: name.into(),
-        color: color.into(),
-        domains: domains.iter().map(|d| d.to_string()).collect(),
-        default_limit: None,
-    }
+/// Plataformas por defecto, en este orden: (id, nombre, color, dominios predeterminados).
+const BUILTIN: &[(&str, &str, &str, &[&str])] = &[
+    ("prime", "Prime Video", "#00a8e1", &["aiv-cdn.net", "aiv-delivery.net", "primevideo.com", "amazonvideo.com", "pv-cdn.net", "akamaized.com", "akamaized.net", "akamaihd.net"]),
+    ("netflix", "Netflix", "#e50914", &["nflxvideo.net", "netflix.com", "nflxso.net", "nflxext.com", "nflximg.net"]),
+    ("disney", "Disney+", "#113ccf", &["dssott.com", "disney-plus.net", "disneyplus.com", "bamgrid.com", "dssedge.com"]),
+    ("hbomax", "HBO Max", "#7b2ff7", &["hbomax.com", "max.com", "hbomaxcdn.com", "hbo.com", "discomax.com"]),
+    ("appletv", "Apple TV", "#a2aaad", &["tv.apple.com", "play.itunes.apple.com", "play-edge.itunes.apple.com", "hls.itunes.apple.com", "aod.itunes.apple.com"]),
+    ("skyshowtime", "SkyShowTime", "#c13aa5", &["skyshowtime.com", "skyshowtime.net"]),
+    ("crunchyroll", "Crunchyroll", "#ff5e00", &["crunchyroll.com", "vrv.co"]),
+    ("dazn", "DAZN", "#f2f2ee", &["dazn.com", "dazndn.com", "indazn.com"]),
+];
+
+/// Dominios añadidos a los predeterminados en la v4 (activos también en configuraciones antiguas).
+const NEW_IN_V4: &[&str] = &["akamaized.com", "akamaized.net", "akamaihd.net"];
+
+/// Dominios predeterminados de un módulo (vacío para los módulos propios).
+pub fn builtin_domains(id: &str) -> &'static [&'static str] {
+    BUILTIN.iter().find(|b| b.0 == id).map(|b| b.3).unwrap_or(&[])
 }
 
-/// Plataformas por defecto, en este orden.
+/// Dominios predeterminados de todos los módulos, para la interfaz.
+pub fn builtin_domain_map() -> std::collections::HashMap<String, Vec<String>> {
+    BUILTIN
+        .iter()
+        .map(|b| (b.0.to_string(), b.3.iter().map(|d| d.to_string()).collect()))
+        .collect()
+}
+
+/// Plataformas por defecto, sin dominios propios del usuario.
 pub fn default_services() -> Vec<Service> {
-    vec![
-        svc("prime", "Prime Video", "#00a8e1", &["aiv-cdn.net", "aiv-delivery.net", "primevideo.com", "amazonvideo.com", "pv-cdn.net"]),
-        svc("netflix", "Netflix", "#e50914", &["nflxvideo.net", "netflix.com", "nflxso.net", "nflxext.com", "nflximg.net"]),
-        svc("disney", "Disney+", "#113ccf", &["dssott.com", "disney-plus.net", "disneyplus.com", "bamgrid.com", "dssedge.com"]),
-        svc("hbomax", "HBO Max", "#7b2ff7", &["hbomax.com", "max.com", "hbomaxcdn.com", "hbo.com", "discomax.com"]),
-        svc("appletv", "Apple TV", "#a2aaad", &["tv.apple.com", "play.itunes.apple.com", "play-edge.itunes.apple.com", "hls.itunes.apple.com", "aod.itunes.apple.com"]),
-        svc("skyshowtime", "SkyShowTime", "#c13aa5", &["skyshowtime.com", "skyshowtime.net"]),
-        svc("crunchyroll", "Crunchyroll", "#ff5e00", &["crunchyroll.com", "vrv.co"]),
-        svc("dazn", "DAZN", "#f2f2ee", &["dazn.com", "dazndn.com", "indazn.com"]),
-    ]
+    BUILTIN
+        .iter()
+        .map(|&(id, name, color, _)| Service {
+            id: id.into(),
+            name: name.into(),
+            color: color.into(),
+            domains: Vec::new(),
+            disabled_defaults: Vec::new(),
+            default_limit: None,
+        })
+        .collect()
+}
+
+impl Service {
+    /// Dominios con los que se reconoce el módulo: predeterminados activos + propios.
+    pub fn effective_domains(&self) -> Vec<String> {
+        let mut out: Vec<String> = builtin_domains(&self.id)
+            .iter()
+            .filter(|d| !self.disabled_defaults.iter().any(|x| x == *d))
+            .map(|d| d.to_string())
+            .collect();
+        for d in &self.domains {
+            if !out.contains(d) {
+                out.push(d.clone());
+            }
+        }
+        out
+    }
 }
 
 /// Pasa una configuración antigua a la lista de plataformas actual conservando
@@ -75,6 +115,22 @@ fn migrate(mut cfg: Config) -> Config {
         // v3: YouTube deja de ser un módulo.
         cfg.services.retain(|s| s.id != "youtube");
         cfg.rules.retain(|r| r.scope != "youtube");
+    }
+    if cfg.defaults_version < 4 {
+        // v4: los dominios predeterminados pasan al código. Los que el usuario
+        // había quitado quedan desactivados; los nuevos de la v4, activos.
+        for s in &mut cfg.services {
+            let builtin = builtin_domains(&s.id);
+            if builtin.is_empty() {
+                continue;
+            }
+            s.disabled_defaults = builtin
+                .iter()
+                .filter(|d| !NEW_IN_V4.contains(d) && !s.domains.iter().any(|x| x == *d))
+                .map(|d| d.to_string())
+                .collect();
+            s.domains.retain(|d| !builtin.contains(&d.as_str()));
+        }
     }
     cfg.defaults_version = DEFAULTS_VERSION;
     cfg
@@ -101,9 +157,9 @@ fn migrate_v2(mut cfg: Config) -> Config {
                 s.name = def.name.clone();
                 s.color = def.color.clone();
                 s.domains.retain(|d| d != "media-amazon.com");
-                for d in &def.domains {
-                    if !s.domains.contains(d) {
-                        s.domains.push(d.clone());
+                for d in builtin_domains(&def.id) {
+                    if !s.domains.iter().any(|x| x == d) {
+                        s.domains.push(d.to_string());
                     }
                 }
                 next.push(s);
@@ -167,9 +223,16 @@ impl Config {
                 s.name = s.id.clone();
             }
             s.default_limit = clean_limit(s.default_limit);
-            let mut d: Vec<String> = s.domains.iter().map(|d| normalize_domain(d)).filter(|d| !d.is_empty()).collect();
-            d.dedup();
+            let builtin = builtin_domains(&s.id);
+            let mut d: Vec<String> = Vec::new();
+            for x in s.domains.iter().map(|d| normalize_domain(d)) {
+                if !x.is_empty() && !builtin.contains(&x.as_str()) && !d.contains(&x) {
+                    d.push(x);
+                }
+            }
             s.domains = d;
+            s.disabled_defaults.retain(|x| builtin.contains(&x.as_str()));
+            s.disabled_defaults.dedup();
         }
         let ids: std::collections::HashSet<String> = self.services.iter().map(|s| s.id.clone()).collect();
         for r in &mut self.rules {
@@ -237,6 +300,23 @@ mod tests {
         assert_eq!(c.services[3].default_limit, Some(1_000_000));
         assert_eq!(c.rules[0].scope, "hbomax");
         assert_eq!(Config::default().defaults_version, DEFAULTS_VERSION);
+        // Los predeterminados ya no se guardan en la configuración.
+        assert_eq!(c.services[1].domains, ["midominio.com"]);
+        assert!(c.services[0].disabled_defaults.is_empty());
+        assert!(c.services[0].effective_domains().contains(&"akamaihd.net".to_string()));
+    }
+
+    #[test]
+    fn v4_keeps_removed_defaults_disabled() {
+        let old = r##"{"defaultsVersion":3,"services":[
+            {"id":"netflix","name":"Netflix","color":"#e50914","domains":["nflxvideo.net","netflix.com","nflxso.net","nflxext.com","otro.com"],"defaultLimit":null},
+            {"id":"prime","name":"Prime Video","color":"#00a8e1","domains":["aiv-cdn.net","aiv-delivery.net","primevideo.com","amazonvideo.com","pv-cdn.net"],"defaultLimit":null}]}"##;
+        let c = migrate(serde_json::from_str(old).unwrap()).normalize().unwrap();
+        assert_eq!(c.services[0].domains, ["otro.com"]);
+        assert_eq!(c.services[0].disabled_defaults, ["nflximg.net"]);
+        assert!(!c.services[0].effective_domains().contains(&"nflximg.net".to_string()));
+        assert!(c.services[1].disabled_defaults.is_empty());
+        assert!(c.services[1].effective_domains().contains(&"akamaized.net".to_string()));
     }
 
     #[test]

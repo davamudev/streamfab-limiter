@@ -1,6 +1,7 @@
 mod autostart;
 mod config;
 mod engine;
+mod history;
 mod limiter;
 mod packet;
 mod schedule;
@@ -212,6 +213,8 @@ struct Snapshot {
     config: Config,
     tick: Option<Tick>,
     history: Vec<HistPoint>,
+    /// Dominios predeterminados de cada módulo (no se guardan en la configuración).
+    builtin_domains: HashMap<String, Vec<String>>,
 }
 
 struct Inner {
@@ -239,6 +242,8 @@ struct AppState {
     engine: Arc<Engine>,
     cfg_path: PathBuf,
     toggle_item: Mutex<Option<CheckMenuItem<Wry>>>,
+    /// Historial por minuto (aparte de `inner` para no alargar ese bloqueo).
+    recorder: Mutex<history::Recorder>,
 }
 
 // ---------------------------------------------------------------------------
@@ -289,10 +294,12 @@ fn show_main(app: &AppHandle) {
 }
 
 fn sync_engine_services(engine: &Engine, cfg: &Config) {
+    let domains: Vec<Vec<String>> = cfg.services.iter().map(|s| s.effective_domains()).collect();
     let defs: Vec<ServiceDef> = cfg
         .services
         .iter()
-        .map(|s| ServiceDef { id: &s.id, domains: &s.domains })
+        .zip(&domains)
+        .map(|(s, d)| ServiceDef { id: &s.id, domains: d })
         .collect();
     engine.set_services(&defs);
 }
@@ -501,12 +508,28 @@ fn build_tick(app: &AppHandle, sample: engine::TrafficSample) -> Tick {
             dropped: inner.divert.as_ref().map_or(0, |d| d.dropped()),
         },
     };
+    // Para el historial: el límite que debía tener cada módulo (el suyo o el general, el más bajo).
+    let lower = |a: Option<u64>, b: Option<u64>| match (a, b) {
+        (Some(a), Some(b)) => Some(a.min(b)),
+        (a, b) => a.or(b),
+    };
+    let on = inner.cfg.enabled;
+    let mut entries: Vec<(String, u64, Option<u64>)> = tick
+        .services
+        .iter()
+        .map(|s| (s.id.clone(), s.down, if on { lower(s.limit, inner.global_eff.limit) } else { None }))
+        .collect();
+    entries.push((history::TOTAL.to_string(), tick.down, if on { tick.applied.limit } else { None }));
+
     let limit = tick.applied.limit;
     inner.history.push_back(HistPoint { t: tick.t, down: tick.down, limit });
     while inner.history.len() > HISTORY_LEN {
         inner.history.pop_front();
     }
     inner.last_tick = Some(tick.clone());
+    drop(inner);
+    let refs: Vec<(&str, u64, Option<u64>)> = entries.iter().map(|(id, d, l)| (id.as_str(), *d, *l)).collect();
+    st.recorder.lock().unwrap().record(tick.t, &refs);
     tick
 }
 
@@ -568,7 +591,16 @@ fn get_snapshot(state: tauri::State<'_, AppState>) -> Snapshot {
         config: inner.cfg.clone(),
         tick: inner.last_tick.clone(),
         history: inner.history.iter().cloned().collect(),
+        builtin_domains: config::builtin_domain_map(),
     }
+}
+
+/// Velocidad por minuto de un módulo (o de todo StreamFab con `"*"`) en las últimas `hours` horas.
+#[tauri::command]
+fn get_usage_history(state: tauri::State<'_, AppState>, service: String, hours: u32) -> Vec<history::UsagePoint> {
+    let hours = hours.clamp(1, history::RETENTION_DAYS as u32 * 24) as i64;
+    let from = chrono::Local::now().timestamp_millis() - hours * 3_600_000;
+    state.recorder.lock().unwrap().query(&service, from)
 }
 
 #[tauri::command]
@@ -717,6 +749,10 @@ pub fn run() {
         .setup(move |app| {
             let handle = app.handle().clone();
             let cfg_path = app.path().app_config_dir()?.join("config.json");
+            let recorder = history::Recorder::load(
+                Some(cfg_path.with_file_name("history.jsonl")),
+                chrono::Local::now().timestamp_millis(),
+            );
             let mut cfg = config::load(&cfg_path);
             let first_run = !cfg.first_run_done;
             cfg.first_run_done = true;
@@ -749,6 +785,7 @@ pub fn run() {
                 engine,
                 cfg_path,
                 toggle_item: Mutex::new(None),
+                recorder: Mutex::new(recorder),
             });
 
             apply_limits(&handle, false);
@@ -797,6 +834,7 @@ pub fn run() {
             get_snapshot,
             save_config,
             get_hosts,
+            get_usage_history,
             streamfab_restore,
             open_window
         ])
@@ -809,6 +847,7 @@ pub fn run() {
             api.prevent_exit();
         }
         RunEvent::Exit => {
+            app.state::<AppState>().recorder.lock().unwrap().flush();
             let d = app.state::<AppState>().inner.lock().unwrap().divert.take();
             if let Some(d) = d {
                 d.stop();

@@ -27,14 +27,20 @@
   function assign(host: string, serviceId: string) {
     const pattern = baseDomain(host);
     store.update((c) => {
-      for (const s of c.services) s.domains = s.domains.filter((d) => d !== pattern && d !== host);
+      for (const s of c.services) {
+        s.domains = s.domains.filter((d) => d !== pattern && d !== host);
+        const off = (s.disabledDefaults ?? []).filter((d) => d !== pattern);
+        // Un dominio predeterminado no se borra: se desactiva en los demás módulos.
+        if (s.id !== serviceId && store.builtin[s.id]?.includes(pattern)) off.push(pattern);
+        s.disabledDefaults = off;
+      }
       const target = c.services.find((s) => s.id === serviceId);
-      if (target) target.domains.push(pattern);
+      if (target && !store.builtin[target.id]?.includes(pattern)) target.domains.push(pattern);
     }, 0);
   }
 
   const matchedBy = (host: string) =>
-    cfg.services.find((s) => s.domains.some((d) => host === d || host.endsWith("." + d)))?.id ?? "";
+    cfg.services.find((s) => store.effectiveDomains(s).some((d) => host === d || host.endsWith("." + d)))?.id ?? "";
 </script>
 
 <div class="stack">
