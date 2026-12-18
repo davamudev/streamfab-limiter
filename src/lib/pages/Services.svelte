@@ -12,6 +12,7 @@
   let cfg = $derived(store.config!);
   let open = $state<string | null>(null);
   let newDomain = $state<Record<string, string>>({});
+  let showDefaults = $state<Record<string, boolean>>({});
   const COLORS = ["#ff7a1a", "#3ecf8e", "#4da3ff", "#c86bff", "#ff5c8a", "#f5c451", "#22c3c3"];
 
   const speedOf = (id: string) => store.tick?.services.find((s) => s.id === id);
@@ -27,9 +28,18 @@
     const d = (newDomain[id] ?? "").trim();
     if (!d) return;
     edit(id, (s) => {
-      if (!s.domains.includes(d)) s.domains.push(d);
+      // Si es un predeterminado desactivado, basta con reactivarlo.
+      if (store.builtin[id]?.includes(d)) s.disabledDefaults = (s.disabledDefaults ?? []).filter((x) => x !== d);
+      else if (!s.domains.includes(d)) s.domains.push(d);
     }, 0);
     newDomain[id] = "";
+  }
+
+  function toggleDefault(id: string, d: string) {
+    edit(id, (s) => {
+      const off = s.disabledDefaults ?? [];
+      s.disabledDefaults = off.includes(d) ? off.filter((x) => x !== d) : [...off, d];
+    }, 0);
   }
 
   function addService() {
@@ -56,12 +66,15 @@
 <div class="list">
   {#each cfg.services as s (s.id)}
     {@const live = speedOf(s.id)}
+    {@const n = store.effectiveDomains(s).length}
+    {@const builtin = store.builtin[s.id] ?? []}
+    {@const off = s.disabledDefaults ?? []}
     <div class="card svc" class:expanded={open === s.id}>
       <div class="head">
         <button class="expand" onclick={() => (open = open === s.id ? null : s.id)}>
           <ServiceLogo id={s.id} name={s.name} color={s.color} size={30} />
           <span class="name">{s.name}</span>
-          <span class="small faint">{t(s.domains.length === 1 ? "svc.domain1" : "svc.domainN", { n: s.domains.length })}</span>
+          <span class="small faint">{t(n === 1 ? "svc.domain1" : "svc.domainN", { n })}</span>
         </button>
         <span class="tabular speed" class:active={(live?.down ?? 0) > 0}>{fmtSpeed(live?.down ?? 0)}</span>
         <span class="chip limit" class:orange={live?.limit != null}>{fmtLimit(live?.limit ?? s.defaultLimit)}</span>
@@ -104,22 +117,58 @@
 
           <div class="field">
             <span>{t("svc.domains")}</span>
-            <div class="domains">
-              {#each s.domains as d}
-                <span class="domain">
-                  {d}
-                  <button onclick={() => edit(s.id, (x) => (x.domains = x.domains.filter((y) => y !== d)), 0)} aria-label={t("svc.remove")}>
-                    <Icon name="x" size={12} />
+            <div class="domain-box">
+              {#if builtin.length}
+                <button class="defaults-head" class:open={showDefaults[s.id]} onclick={() => (showDefaults[s.id] = !showDefaults[s.id])}>
+                  <Icon name="chevron" size={14} />
+                  <span class="grow">{t("svc.defaults")}</span>
+                  <span class="small faint">
+                    {off.length ? t("svc.defaultsSome", { on: builtin.length - off.length, n: builtin.length }) : t("svc.defaultsAll", { n: builtin.length })}
+                  </span>
+                </button>
+                {#if showDefaults[s.id]}
+                  <div class="defaults" transition:slide={{ duration: 200 }}>
+                    <p class="small faint">{t("svc.defaultsHint")}</p>
+                    <div class="domains">
+                      {#each builtin as d}
+                        <button class="domain toggle" class:off={off.includes(d)} onclick={() => toggleDefault(s.id, d)} title={t(off.includes(d) ? "svc.enable" : "svc.disable")}>
+                          <Icon name={off.includes(d) ? "plus" : "check"} size={12} />
+                          {d}
+                        </button>
+                      {/each}
+                    </div>
+                  </div>
+                {/if}
+              {/if}
+
+              <div class="own" class:split={builtin.length > 0}>
+                {#if builtin.length}<span class="own-title">{t("svc.ownDomains")}</span>{/if}
+                {#if s.domains.length}
+                  <div class="domains">
+                    {#each s.domains as d}
+                      <span class="domain">
+                        {d}
+                        <button onclick={() => edit(s.id, (x) => (x.domains = x.domains.filter((y) => y !== d)), 0)} aria-label={t("svc.remove")}>
+                          <Icon name="x" size={12} />
+                        </button>
+                      </span>
+                    {/each}
+                  </div>
+                {:else}
+                  <p class="small faint">{t(builtin.length ? "svc.ownEmpty" : "svc.ownEmptyCustom")}</p>
+                {/if}
+                <div class="add-domain">
+                  <input
+                    type="text"
+                    placeholder={t("svc.example")}
+                    bind:value={newDomain[s.id]}
+                    onkeydown={(e) => e.key === "Enter" && addDomain(s.id)}
+                  />
+                  <button class="btn sm" onclick={() => addDomain(s.id)} disabled={!(newDomain[s.id] ?? "").trim()}>
+                    <Icon name="plus" size={14} /> {t("common.add")}
                   </button>
-                </span>
-              {/each}
-              <input
-                type="text"
-                placeholder={t("svc.example")}
-                bind:value={newDomain[s.id]}
-                onkeydown={(e) => e.key === "Enter" && addDomain(s.id)}
-              />
-              <button class="btn sm" onclick={() => addDomain(s.id)}><Icon name="plus" size={14} /> {t("common.add")}</button>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -214,6 +263,59 @@
     border-radius: 9px;
     background: var(--bg-2);
   }
+  .domain-box {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .defaults-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 10px 12px;
+    text-align: left;
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .defaults-head:hover {
+    background: var(--bg-2);
+  }
+  .defaults-head :global(svg) {
+    color: var(--faint);
+    transition: transform 0.2s;
+  }
+  .defaults-head.open :global(svg) {
+    transform: rotate(90deg);
+  }
+  .defaults {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 0 12px 12px 34px;
+  }
+  .own {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+  }
+  .own.split {
+    border-top: 1px solid var(--border);
+  }
+  .own-title {
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .add-domain {
+    display: flex;
+    gap: 6px;
+  }
+  .add-domain input {
+    flex: 1;
+    max-width: 260px;
+    padding: 5px 9px;
+  }
   .domains {
     display: flex;
     flex-wrap: wrap;
@@ -241,9 +343,27 @@
   .domain button:hover {
     color: var(--red);
   }
-  .domains input {
-    width: 170px;
-    padding: 5px 9px;
+  .domain.toggle {
+    padding: 4px 10px 4px 7px;
+    font-size: 12px;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .domain.toggle :global(svg) {
+    color: var(--green, #3ecf8e);
+  }
+  .domain.toggle:hover {
+    border-color: var(--faint);
+    color: var(--text);
+  }
+  .domain.toggle.off {
+    background: transparent;
+    border-style: dashed;
+    color: var(--faint);
+    text-decoration: line-through;
+  }
+  .domain.toggle.off :global(svg) {
+    color: var(--faint);
   }
   .add {
     margin-top: 14px;

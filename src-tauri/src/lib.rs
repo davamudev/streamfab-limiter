@@ -213,6 +213,8 @@ struct Snapshot {
     config: Config,
     tick: Option<Tick>,
     history: Vec<HistPoint>,
+    /// Dominios predeterminados de cada módulo (no se guardan en la configuración).
+    builtin_domains: HashMap<String, Vec<String>>,
 }
 
 struct Inner {
@@ -292,10 +294,12 @@ fn show_main(app: &AppHandle) {
 }
 
 fn sync_engine_services(engine: &Engine, cfg: &Config) {
+    let domains: Vec<Vec<String>> = cfg.services.iter().map(|s| s.effective_domains()).collect();
     let defs: Vec<ServiceDef> = cfg
         .services
         .iter()
-        .map(|s| ServiceDef { id: &s.id, domains: &s.domains })
+        .zip(&domains)
+        .map(|(s, d)| ServiceDef { id: &s.id, domains: d })
         .collect();
     engine.set_services(&defs);
 }
@@ -587,6 +591,7 @@ fn get_snapshot(state: tauri::State<'_, AppState>) -> Snapshot {
         config: inner.cfg.clone(),
         tick: inner.last_tick.clone(),
         history: inner.history.iter().cloned().collect(),
+        builtin_domains: config::builtin_domain_map(),
     }
 }
 

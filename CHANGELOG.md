@@ -11,6 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Activity history: each module (and StreamFab as a whole on the Dashboard) shows a chart of its average speed and expected limit over the last 6 hours, 24 hours or 7 days, so you can check when it was downloading and whether it kept the expected speed. History is saved per minute and kept for 7 days.
 
+### Changed
+
+- Prime Video now includes the Akamai domains (`akamaized.com`, `akamaized.net`, `akamaihd.net`) by default; they are added to existing configurations automatically.
+- Cleaner domain list for each module: built-in domains now ship with the app and update with each release. They sit in a collapsible "Built-in" section where each one can be turned off, and the domains you add are listed separately.
+
 ### Fixed
 
 - The speed, limit and edit columns in the Modules list are now aligned across all rows.

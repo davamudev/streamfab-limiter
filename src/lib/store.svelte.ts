@@ -1,5 +1,5 @@
 import { listen } from "@tauri-apps/api/event";
-import { api, inTauri, type Config, type HistPoint, type Rule, type Tick } from "./api";
+import { api, inTauri, type Config, type HistPoint, type Rule, type Service, type Tick } from "./api";
 
 const HISTORY_LEN = 240;
 
@@ -7,6 +7,8 @@ class AppStore {
   config = $state<Config | null>(null);
   tick = $state<Tick | null>(null);
   history = $state<HistPoint[]>([]);
+  /** Dominios predeterminados de cada módulo (vienen del backend). */
+  builtin = $state<Record<string, string[]>>({});
   error = $state<string | null>(null);
   saving = $state(false);
 
@@ -18,6 +20,7 @@ class AppStore {
     this.config = snap.config;
     this.tick = snap.tick;
     this.history = snap.history;
+    this.builtin = snap.builtinDomains ?? {};
     const onTick = (t: Tick) => {
       this.tick = t;
       const limit = t.enabled ? t.applied.limit : null;
@@ -59,6 +62,14 @@ class AppStore {
     } finally {
       this.saving = false;
     }
+  }
+
+  /** Dominios con los que se reconoce un módulo: predeterminados activos + propios. */
+  effectiveDomains(s: Service): string[] {
+    const off = s.disabledDefaults ?? [];
+    const out = (this.builtin[s.id] ?? []).filter((d) => !off.includes(d));
+    for (const d of s.domains) if (!out.includes(d)) out.push(d);
+    return out;
   }
 
   serviceName(id: string | null | undefined) {

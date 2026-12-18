@@ -15,7 +15,10 @@ export interface Service {
   id: string;
   name: string;
   color: string;
+  /** Dominios añadidos por el usuario. */
   domains: string[];
+  /** Dominios predeterminados que el usuario ha desactivado. */
+  disabledDefaults?: string[];
   defaultLimit: Limit;
 }
 
@@ -125,6 +128,8 @@ export interface Snapshot {
   config: Config;
   tick: Tick | null;
   history: HistPoint[];
+  /** Dominios predeterminados de cada módulo. */
+  builtinDomains: Record<string, string[]>;
 }
 
 /** false al abrir la interfaz en un navegador normal (vista previa con datos simulados). */
