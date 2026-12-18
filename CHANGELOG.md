@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Activity history: each module (and StreamFab as a whole on the Dashboard) shows a chart of its average speed and expected limit over the last 6 hours, 24 hours or 7 days, so you can check when it was downloading and whether it kept the expected speed. History is saved per minute and kept for 7 days.
+
 ### Fixed
 
 - The speed, limit and edit columns in the Modules list are now aligned across all rows.

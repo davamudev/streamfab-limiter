@@ -26,6 +26,7 @@
 - 🕒 **Schedules** — set an all-day limit or create time slots (e.g. unlimited at night, 20 Mbps during work hours).
 - 📺 **Per-service limits** — separate caps for Netflix, Prime Video, Disney+, HBO Max, Apple TV, SkyShowTime, Crunchyroll, DAZN, or any custom module you define by domain.
 - 📈 **Live dashboard** — real-time speed chart, applied limit and active connections.
+- 🗓️ **Activity history** — per-module chart of the last 6 h, 24 h or 7 days: see when each service was downloading and whether it held the expected speed.
 - ⚡ **Zero configuration in StreamFab** — no proxy, no settings to change. The limiter starts when StreamFab opens and stops when it closes.
 - 🖥️ **Tray app** — runs quietly in the system tray, with optional notifications and start with Windows (via a scheduled task, so there is no UAC prompt on every login).
 - 🌍 **English & Spanish** UI.

@@ -101,6 +101,17 @@ export interface HistPoint {
   limit: Limit;
 }
 
+/** Un minuto del historial: velocidad media, pico (de 5 s) y límite que debía aplicarse. */
+export interface UsagePoint {
+  t: number;
+  avg: number;
+  max: number;
+  limit: Limit;
+}
+
+/** Id del total de StreamFab en el historial. */
+export const USAGE_TOTAL = "*";
+
 export interface HostInfo {
   host: string;
   serviceId: string | null;
@@ -125,5 +136,7 @@ export const api = {
   saveConfig: async (config: Config) =>
     inTauri ? invoke<Config>("save_config", { config }) : (await mock()).mockSave(config),
   hosts: async () => (inTauri ? invoke<HostInfo[]>("get_hosts") : (await mock()).mockHosts()),
+  usage: async (service: string, hours: number) =>
+    inTauri ? invoke<UsagePoint[]>("get_usage_history", { service, hours }) : (await mock()).mockUsage(service, hours),
   streamfabRestore: async () => (inTauri ? invoke<void>("streamfab_restore") : undefined),
 };

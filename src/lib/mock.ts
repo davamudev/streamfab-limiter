@@ -1,5 +1,5 @@
 // Datos simulados para previsualizar la interfaz en un navegador normal (fuera de Tauri).
-import type { Config, HostInfo, Snapshot, Tick } from "./api";
+import type { Config, HostInfo, Snapshot, Tick, UsagePoint } from "./api";
 
 const services = [
   { id: "prime", name: "Prime Video", color: "#00a8e1", domains: ["aiv-cdn.net"], defaultLimit: 2_000_000 },
@@ -72,6 +72,24 @@ export function startMockTicks(cb: (t: Tick) => void) {
 export function mockSave(c: Config) {
   config = c;
   return c;
+}
+
+/** Historial simulado: descargas a ratos durante el día, cerca del límite del módulo. */
+export function mockUsage(service: string, hours: number): UsagePoint[] {
+  const svc = services.find((s) => s.id === service);
+  const limit = svc?.defaultLimit ?? config.globalDefault;
+  const now = Math.floor(Date.now() / 60_000) * 60_000;
+  const seed = [...service].reduce((a, c) => a + c.charCodeAt(0), 0);
+  const out: UsagePoint[] = [];
+  for (let t = now - hours * 3_600_000; t <= now; t += 60_000) {
+    const m = t / 60_000;
+    const on = Math.sin(m / 97 + seed) + Math.sin(m / 23 + seed * 3) > 0.4;
+    if (!on) continue;
+    const cap = limit ?? 7_000_000;
+    const avg = Math.max(50_000, cap * (0.9 + 0.08 * Math.sin(m / 3)) - (m % 41 === 0 ? cap * 0.6 : 0));
+    out.push({ t, avg, max: Math.min(cap * 1.05, avg * 1.1), limit });
+  }
+  return out;
 }
 
 export function mockHosts(): HostInfo[] {

@@ -4,6 +4,7 @@
   import LimitPicker from "$lib/components/LimitPicker.svelte";
   import ServiceLogo from "$lib/components/ServiceLogo.svelte";
   import Switch from "$lib/components/Switch.svelte";
+  import UsageChart from "$lib/components/UsageChart.svelte";
   import { fmtLimit, fmtSpeed } from "$lib/format";
   import { store } from "$lib/store.svelte";
   import { slide } from "svelte/transition";
@@ -71,6 +72,11 @@
 
       {#if open === s.id}
         <div class="body" transition:slide={{ duration: 260 }}>
+          <div class="field">
+            <span>{t("usage.title")}</span>
+            <UsageChart service={s.id} color={s.color} />
+          </div>
+
           <div class="row">
             <label class="field grow">
               <span>{t("svc.name")}</span>

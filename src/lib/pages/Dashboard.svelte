@@ -5,6 +5,8 @@
   import LimitPicker from "$lib/components/LimitPicker.svelte";
   import ServiceLogo from "$lib/components/ServiceLogo.svelte";
   import SpeedChart from "$lib/components/SpeedChart.svelte";
+  import UsageChart from "$lib/components/UsageChart.svelte";
+  import { USAGE_TOTAL } from "$lib/api";
   import { fmtLimit, fmtMbps, fmtSpeed, minToHHMM, nowMinute, speedParts, todayIndex } from "$lib/format";
   import { store } from "$lib/store.svelte";
   import { cubicOut } from "svelte/easing";
@@ -126,6 +128,13 @@
       </div>
     </div>
     <SpeedChart points={store.history} />
+  </div>
+
+  <div class="card wide">
+    <div class="card-head">
+      <h2>{t("usage.title")}</h2>
+    </div>
+    <UsageChart service={USAGE_TOTAL} />
   </div>
 
   <div class="card wide">
