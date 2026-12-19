@@ -122,6 +122,7 @@
       {/if}
     </div>
 
+    {#if draft.start !== draft.end}
     <div class="field">
       <span>{t("rule.jitter")}</span>
       <label class="time">
@@ -131,6 +132,7 @@
       </label>
       <div class="small muted">{t("rule.jitterDesc")}</div>
     </div>
+    {/if}
 
     {#if conflicts.length}
       <div class="warn">

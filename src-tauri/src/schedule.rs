@@ -123,7 +123,8 @@ fn occurrence(rule: &Rule, date: NaiveDate, seed: u64) -> Option<Occurrence> {
     }
     let dur = duration_minutes(rule);
     // Como mucho un tercio de la duración: la franja nunca se queda vacía.
-    let j = (rule.jitter as i64).min(dur / 3);
+    // Las de 24 horas no se desplazan: dejarían huecos o solapes entre días.
+    let j = if rule.start == rule.end { 0 } else { (rule.jitter as i64).min(dur / 3) };
     let shift = |tag| if j > 0 { pick(rnd(seed, rule, date, tag, 0), 0, 2 * j as u64) as i64 - j } else { 0 };
     let base = date.and_hms_opt(0, 0, 0)?;
     Some(Occurrence {
@@ -376,6 +377,15 @@ mod tests {
         starts.sort();
         starts.dedup();
         assert!(starts.len() > 3, "el inicio debería variar entre días");
+    }
+
+    #[test]
+    fn full_day_rule_ignores_jitter() {
+        let mut r = random_rule();
+        r.jitter = 60;
+        for day in 14..=27 {
+            assert!(day_values(&r, day, SEED).iter().all(Option::is_some), "hueco sin franja el día {day}");
+        }
     }
 
     #[test]

@@ -142,7 +142,7 @@
             <div class="time tabular">{minToHHMM(r.start)} – {minToHHMM(r.end)}</div>
             <div class="grow">
               <div class="days">
-                {daysLabel(r.days)}{#if r.jitter}{" · "}{t("sched.jitter", { n: r.jitter })}{/if}
+                {daysLabel(r.days)}{#if r.jitter && r.start !== r.end}{" · "}{t("sched.jitter", { n: r.jitter })}{/if}
               </div>
               {#if conflicts.length && r.enabled}
                 <div class="small" style="color:var(--yellow)">{t("sched.overlap")}</div>

@@ -31,7 +31,7 @@
     <button
       class="seg"
       style="left:{(s.start / 1440) * 100}%;width:{((s.end - s.start) / 1440) * 100}%;--c:{s.rule.limit === null ? "var(--green)" : color}"
-      title="{minToHHMM(s.rule.start)}–{minToHHMM(s.rule.end)}{s.rule.jitter ? ` (±${s.rule.jitter} min)` : ""} · {fmtRuleLimit(s.rule)}"
+      title="{minToHHMM(s.rule.start)}–{minToHHMM(s.rule.end)}{s.rule.jitter && s.rule.start !== s.rule.end ? ` (±${s.rule.jitter} min)` : ""} · {fmtRuleLimit(s.rule)}"
       onclick={() => onpick?.(s.rule)}
       disabled={!onpick}
     >
