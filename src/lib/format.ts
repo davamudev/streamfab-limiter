@@ -32,6 +32,14 @@ export function fmtMbps(bps: number) {
   return `${nf(v >= 100 ? 0 : 1).format(v)} Mbps`;
 }
 
+/** Límite de una franja: fijo o rango aleatorio ("1,5–2 MB/s"). */
+export function fmtRuleLimit(rule: { limit: Limit; limitMax?: Limit }) {
+  if (rule.limit === null || rule.limitMax == null || rule.limitMax <= rule.limit) return fmtLimit(rule.limit);
+  const a = toMB(rule.limit);
+  const b = toMB(rule.limitMax);
+  return `${nf(a >= 10 ? 1 : 2).format(a)}–${nf(b >= 10 ? 1 : 2).format(b)} MB/s`;
+}
+
 export function fmtLimit(limit: Limit) {
   if (limit === null) return t("common.unlimited");
   const mb = toMB(limit);

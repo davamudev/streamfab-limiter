@@ -9,6 +9,10 @@ export interface Rule {
   start: number;
   end: number;
   limit: Limit;
+  /** Máximo del rango aleatorio (`limit` es el mínimo); null = límite fijo. */
+  limitMax?: Limit;
+  /** ± minutos que se desplazan al azar el inicio y el fin cada día. */
+  jitter?: number;
 }
 
 export interface Service {
@@ -36,6 +40,7 @@ export interface Config {
   streamfabPreviousLine: string | null;
   firstRunDone: boolean;
   language: "es" | "en";
+  randomSeed?: string;
 }
 
 export interface Effective {
