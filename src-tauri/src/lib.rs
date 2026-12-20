@@ -313,20 +313,22 @@ fn apply_limits(app: &AppHandle, report: bool) {
     {
         let mut inner = st.inner.lock().unwrap();
         let cfg = inner.cfg.clone();
-        let g = schedule::effective(&cfg.rules, GLOBAL, cfg.global_default, &now);
-        if report && g.limit != inner.global_eff.limit {
+        let seed = cfg.seed();
+        let g = schedule::effective(&cfg.rules, GLOBAL, cfg.global_default, &now, seed);
+        // Sólo se avisa al entrar o salir de una franja, no en cada salto de una aleatoria.
+        if report && g.limit != inner.global_eff.limit && g.rule_id != inner.global_eff.rule_id {
             messages.push(format!("{} {}", tr("StreamFab limitado a", "StreamFab limited to"), fmt_rate(g.limit)));
         }
         st.engine.global.set_limit(if cfg.enabled { g.limit } else { None });
         inner.global_eff = g;
-        inner.next = schedule::next_change(&cfg.rules, GLOBAL, cfg.global_default, &now);
+        inner.next = schedule::next_change(&cfg.rules, GLOBAL, cfg.global_default, &now, seed);
 
         let mut map = HashMap::new();
         for s in &cfg.services {
-            let e = schedule::effective(&cfg.rules, &s.id, cfg.limit_for(&s.id), &now);
+            let e = schedule::effective(&cfg.rules, &s.id, cfg.limit_for(&s.id), &now, seed);
             if report {
                 if let Some(prev) = inner.service_eff.get(&s.id) {
-                    if prev.limit != e.limit {
+                    if prev.limit != e.limit && prev.rule_id != e.rule_id {
                         messages.push(format!("{}: {}", s.name, fmt_rate(e.limit)));
                     }
                 }
@@ -616,6 +618,7 @@ async fn save_config(app: AppHandle, config: Config) -> Result<Config, String> {
         inner.cfg.streamfab_previous_line = old.streamfab_previous_line.clone();
         inner.cfg.first_run_done = old.first_run_done;
         inner.cfg.defaults_version = old.defaults_version;
+        inner.cfg.random_seed = old.random_seed.clone();
         if old.language != cfg.language {
             set_lang(&cfg.language);
             lang_changed = true;

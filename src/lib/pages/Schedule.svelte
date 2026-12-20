@@ -6,7 +6,7 @@
   import RuleEditor from "$lib/components/RuleEditor.svelte";
   import ServiceLogo from "$lib/components/ServiceLogo.svelte";
   import Switch from "$lib/components/Switch.svelte";
-  import { dayNames, daysLabel, fmtLimit, minToHHMM, nowMinute, todayIndex } from "$lib/format";
+  import { dayNames, daysLabel, fmtLimit, fmtRuleLimit, minToHHMM, nowMinute, todayIndex } from "$lib/format";
   import { overlapping } from "$lib/schedule";
   import { store } from "$lib/store.svelte";
   import { flip } from "svelte/animate";
@@ -39,6 +39,8 @@
         start,
         end: (start + 60) % 1440,
         limit: 2_000_000,
+        limitMax: null,
+        jitter: 0,
       },
     };
   }
@@ -139,13 +141,18 @@
             <Switch checked={r.enabled} onchange={(v) => toggle(r, v)} label={t("sched.toggle")} />
             <div class="time tabular">{minToHHMM(r.start)} – {minToHHMM(r.end)}</div>
             <div class="grow">
-              <div class="days">{daysLabel(r.days)}</div>
+              <div class="days">
+                {daysLabel(r.days)}{#if r.jitter && r.start !== r.end}{" · "}{t("sched.jitter", { n: r.jitter })}{/if}
+              </div>
               {#if conflicts.length && r.enabled}
                 <div class="small" style="color:var(--yellow)">{t("sched.overlap")}</div>
               {/if}
             </div>
             {#if activeRuleIds.has(r.id)}<span class="chip green"><i class="dot"></i>{t("sched.activeNow")}</span>{/if}
-            <span class="limit tabular">{fmtLimit(r.limit)}</span>
+            <span class="limit tabular">
+              {#if r.limitMax}<span class="chip" title={t("sched.randomHint")}>{t("sched.random")}</span>{/if}
+              {fmtRuleLimit(r)}
+            </span>
             <div class="actions">
               <button class="btn ghost sm" disabled={i === 0} onclick={() => move(r, -1)} title={t("sched.up")}>↑</button>
               <button class="btn ghost sm" disabled={i === scopeRules.length - 1} onclick={() => move(r, 1)} title={t("sched.down")}>↓</button>

@@ -1,6 +1,6 @@
 //! Configuración persistente (JSON).
 
-use crate::schedule::{GLOBAL, Rule};
+use crate::schedule::{GLOBAL, MAX_JITTER, Rule};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
@@ -41,6 +41,8 @@ pub struct Config {
     pub defaults_version: u32,
     /// "es" o "en".
     pub language: String,
+    /// Semilla secreta (hex) de las franjas aleatorias; la gestiona el backend.
+    pub random_seed: String,
 }
 
 pub const DEFAULTS_VERSION: u32 = 4;
@@ -190,11 +192,22 @@ impl Default for Config {
             first_run_done: false,
             defaults_version: DEFAULTS_VERSION,
             language: "en".into(),
+            random_seed: new_seed(),
         }
     }
 }
 
 pub const MIN_LIMIT: u64 = 10_000;
+
+/// Semilla nueva, distinta en cada instalación.
+pub fn new_seed() -> String {
+    use std::hash::{BuildHasher, Hasher};
+    let mut h = std::collections::hash_map::RandomState::new().build_hasher();
+    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+    h.write_u128(nanos);
+    h.write_u32(std::process::id());
+    format!("{:016x}", h.finish())
+}
 
 fn clean_limit(l: Option<u64>) -> Option<u64> {
     l.filter(|&v| v > 0).map(|v| v.max(MIN_LIMIT))
@@ -234,16 +247,25 @@ impl Config {
             s.disabled_defaults.retain(|x| builtin.contains(&x.as_str()));
             s.disabled_defaults.dedup();
         }
+        if u64::from_str_radix(&self.random_seed, 16).is_err() {
+            self.random_seed = new_seed();
+        }
         let ids: std::collections::HashSet<String> = self.services.iter().map(|s| s.id.clone()).collect();
         for r in &mut self.rules {
             r.start = r.start.min(1439);
             r.end = r.end.min(1439);
             r.limit = clean_limit(r.limit);
+            r.limit_max = clean_limit(r.limit_max).filter(|&m| r.limit.is_some_and(|l| m > l));
+            r.jitter = r.jitter.min(MAX_JITTER);
             if r.scope != GLOBAL && !ids.contains(&r.scope) {
                 r.scope = GLOBAL.into();
             }
         }
         Ok(self)
+    }
+
+    pub fn seed(&self) -> u64 {
+        u64::from_str_radix(&self.random_seed, 16).unwrap_or(0)
     }
 
     pub fn limit_for(&self, scope: &str) -> Option<u64> {
@@ -258,13 +280,24 @@ impl Config {
 pub fn load(path: &Path) -> Config {
     match std::fs::read_to_string(path) {
         Ok(text) => match serde_json::from_str::<Config>(&text) {
-            Ok(c) => migrate(c).normalize().unwrap_or_default(),
+            Ok(c) => {
+                let cfg = migrate(c).normalize().unwrap_or_default();
+                // Guarda enseguida una semilla recién creada para que no cambie al reiniciar.
+                if !text.contains("\"randomSeed\"") {
+                    let _ = save(path, &cfg);
+                }
+                cfg
+            }
             Err(_) => {
                 let _ = std::fs::copy(path, path.with_extension("json.bad"));
                 Config::default()
             }
         },
-        Err(_) => Config::default(),
+        Err(_) => {
+            let cfg = Config::default();
+            let _ = save(path, &cfg);
+            cfg
+        }
     }
 }
 
@@ -322,12 +355,15 @@ mod tests {
     #[test]
     fn roundtrip_and_normalize() {
         let mut c = Config::default();
-        c.rules.push(Rule { id: "r".into(), enabled: true, scope: "nope".into(), days: [true; 7], start: 5000, end: 60, limit: Some(5) });
+        c.rules.push(Rule { id: "r".into(), enabled: true, scope: "nope".into(), days: [true; 7], start: 5000, end: 60, limit: Some(5), limit_max: Some(1), jitter: 999 });
         c.services[0].domains.push(" *.Example.COM. ".into());
         let c = c.normalize().unwrap();
         assert_eq!(c.rules[0].scope, GLOBAL);
         assert_eq!(c.rules[0].start, 1439);
         assert_eq!(c.rules[0].limit, Some(MIN_LIMIT));
+        assert_eq!(c.rules[0].limit_max, None); // máximo por debajo del mínimo
+        assert_eq!(c.rules[0].jitter, MAX_JITTER);
+        assert_eq!(c.random_seed.len(), 16);
         assert!(c.services[0].domains.contains(&"example.com".to_string()));
         let json = serde_json::to_string(&c).unwrap();
         let back: Config = serde_json::from_str(&json).unwrap();

@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Rule } from "$lib/api";
-  import { fmtLimit, minToHHMM } from "$lib/format";
+  import { fmtRuleLimit, minToHHMM } from "$lib/format";
   import { segmentsForDay } from "$lib/schedule";
 
   let {
@@ -31,11 +31,11 @@
     <button
       class="seg"
       style="left:{(s.start / 1440) * 100}%;width:{((s.end - s.start) / 1440) * 100}%;--c:{s.rule.limit === null ? "var(--green)" : color}"
-      title="{minToHHMM(s.rule.start)}–{minToHHMM(s.rule.end)} · {fmtLimit(s.rule.limit)}"
+      title="{minToHHMM(s.rule.start)}–{minToHHMM(s.rule.end)}{s.rule.jitter && s.rule.start !== s.rule.end ? ` (±${s.rule.jitter} min)` : ""} · {fmtRuleLimit(s.rule)}"
       onclick={() => onpick?.(s.rule)}
       disabled={!onpick}
     >
-      {#if s.end - s.start >= 90}<span>{fmtLimit(s.rule.limit)}</span>{/if}
+      {#if s.end - s.start >= 90}<span>{s.rule.limitMax ? "⚄ " : ""}{fmtRuleLimit(s.rule)}</span>{/if}
     </button>
   {/each}
   {#if now !== null}

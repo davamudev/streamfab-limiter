@@ -1,17 +1,38 @@
 <script lang="ts">
   import { t } from "$lib/i18n.svelte";
   import type { Rule } from "$lib/api";
-  import { dayShort, hhmmToMin, minToHHMM } from "$lib/format";
+  import { dayShort, fromMB, hhmmToMin, minToHHMM, toMB } from "$lib/format";
   import { overlapping } from "$lib/schedule";
   import { store } from "$lib/store.svelte";
   import Icon from "./Icon.svelte";
   import LimitPicker from "./LimitPicker.svelte";
+  import Switch from "./Switch.svelte";
 
   let { rule, isNew, onclose }: { rule: Rule; isNew: boolean; onclose: () => void } = $props();
 
   // Copia inicial a propósito: se edita un borrador y sólo se guarda al pulsar Guardar.
   // svelte-ignore state_referenced_locally
-  let draft = $state<Rule>(structuredClone($state.snapshot(rule)) as Rule);
+  let draft = $state<Rule>({
+    limitMax: null,
+    jitter: 0,
+    ...(structuredClone($state.snapshot(rule)) as Rule),
+  });
+  let random = $derived(draft.limit !== null && draft.limitMax != null);
+  let badRange = $derived(random && draft.limitMax! <= draft.limit!);
+
+  function setRandom(on: boolean) {
+    if (on) {
+      const min = draft.limit ?? 1_500_000;
+      draft.limit = min;
+      draft.limitMax = Math.round((min * 4) / 3 / 10_000) * 10_000;
+    } else {
+      draft.limitMax = null;
+    }
+  }
+  const mbValue = (v: number | null | undefined) => (v == null ? "" : Number(toMB(v).toFixed(2)));
+  const readMB = (e: Event) => fromMB(Math.max(0.01, Number((e.currentTarget as HTMLInputElement).value) || 0.01));
+  const readInt = (e: Event, min: number, max: number) =>
+    Math.min(max, Math.max(min, Math.round(Number((e.currentTarget as HTMLInputElement).value) || 0)));
   let conflicts = $derived(overlapping(draft, store.config?.rules ?? []));
   let noDays = $derived(!draft.days.some(Boolean));
 
@@ -78,8 +99,40 @@
 
     <div class="field">
       <span>{t("rule.maxSpeed")}</span>
-      <LimitPicker value={draft.limit} onchange={(v) => (draft.limit = v)} compact />
+      <div class="toggle">
+        <Switch checked={random} onchange={setRandom} label={t("rule.random")} />
+        <div>
+          <b>{t("rule.random")}</b>
+          <div class="small muted">{t("rule.randomDesc")}</div>
+        </div>
+      </div>
+      {#if random}
+        <div class="row wrap">
+          <label class="time">
+            {t("rule.between")}
+            <input class="num" type="number" min="0.01" step="0.1" value={mbValue(draft.limit)} onchange={(e) => (draft.limit = readMB(e))} />
+            {t("rule.and")}
+            <input class="num" type="number" min="0.01" step="0.1" value={mbValue(draft.limitMax)} onchange={(e) => (draft.limitMax = readMB(e))} />
+            MB/s
+          </label>
+        </div>
+        {#if badRange}<div class="small" style="color:var(--yellow)">{t("rule.badRange")}</div>{/if}
+      {:else}
+        <LimitPicker value={draft.limit} onchange={(v) => (draft.limit = v)} compact />
+      {/if}
     </div>
+
+    {#if draft.start !== draft.end}
+    <div class="field">
+      <span>{t("rule.jitter")}</span>
+      <label class="time">
+        ±
+        <input class="num" type="number" min="0" max="180" step="5" value={draft.jitter} onchange={(e) => (draft.jitter = readInt(e, 0, 180))} />
+        {t("rule.minutes")}
+      </label>
+      <div class="small muted">{t("rule.jitterDesc")}</div>
+    </div>
+    {/if}
 
     {#if conflicts.length}
       <div class="warn">
@@ -99,7 +152,7 @@
       {/if}
       <span class="grow"></span>
       <button class="btn" onclick={onclose}>{t("common.cancel")}</button>
-      <button class="btn primary" onclick={save} disabled={noDays}>
+      <button class="btn primary" onclick={save} disabled={noDays || badRange}>
         <Icon name="check" size={16} /> {isNew ? t("common.add") : t("common.save")}
       </button>
     </div>
@@ -181,6 +234,18 @@
     align-items: center;
     gap: 8px;
     color: var(--muted);
+  }
+  .toggle {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .wrap {
+    flex-wrap: wrap;
+    gap: 10px 20px;
+  }
+  .num {
+    width: 76px;
   }
   .warn {
     display: flex;

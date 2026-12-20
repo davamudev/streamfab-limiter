@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-20
+
+### Added
+
+- Random slots: a schedule slot can use a speed range (for example 1–2 MB/s) instead of a fixed limit. The speed jumps to random values within the range, and each value lasts a random time, from 1 minute up to half the slot (at most 90 minutes). The sequence is different every day, so downloads never follow the same daily pattern, and it doesn't change when the app restarts.
+- "Vary start and end": a slot's start and end times can shift randomly by up to ± the chosen minutes each day. Full-day slots (same start and end time) are never shifted.
+
+### Changed
+
+- Schedule-change notifications are only shown when entering or leaving a slot, not on every random speed change.
+
 ## [1.2.0] - 2026-12-18
 
 ### Added
